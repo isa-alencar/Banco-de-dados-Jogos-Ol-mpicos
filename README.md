@@ -106,8 +106,7 @@ Fluxo: página → função em `db.py` → conexão MySQL → resultado em DataF
 | Edições | 15 Edições com mais participantes que a média (barra com linha da média), 8 Distribuição de atletas por sexo por edição, (pizza por edição ou linha do tempo),ED cidades sede e edições que sediaram (página: onde foram os jogos) | <nome> |
 | Países | 3 Países sem nenhuma medalha (lista com busca por nome / pizza por continente), 9 Rank de histórico de medalhas por país (barra horizontal top 10 com seletor de tipo de medalha) | <nome> |
 | Medalhas | 1 Quadro de medalhas por país em 1 edição (tabela com seletor de ano e estação), EC Medalhas de um país ao longo dos anos (gráfico de linha decrescente) | <nome> |
-| Atletas | 16 Atletas que competiram por mais de 1 país (tabela com trajetória dos países / mapa com os países que mais ocorreram)
-13 Atletas com medalha em mais de 1 esporte (tabela, filtro por país),EB Idade mínima, média e máxima por esporte (barra com min/max marcados / gráfico de box plot),EA Busca de atleta por nome, perfil e histórico (busca por nome no histórico) | <nome> |
+| Atletas | 16 Atletas que competiram por mais de 1 país (tabela com trajetória dos países / mapa com os países que mais ocorreram), 13 Atletas com medalha em mais de 1 esporte (tabela, filtro por país),EB Idade mínima, média e máxima por esporte (barra com min/max marcados / gráfico de box plot),EA Busca de atleta por nome, perfil e histórico (busca por nome no histórico) | <nome> |
 
 ## Convenções do grupo
 
