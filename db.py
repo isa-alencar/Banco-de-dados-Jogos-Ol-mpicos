@@ -2,6 +2,8 @@ import mysql.connector
 import pandas as pd
 import streamlit as st
 
+CONTAGENS = ["Edicoes", "Ouro", "Prata", "Bronze", "Total"]
+
 
 def get_connection():
     """Abre e retorna uma conexão MySQL usando .streamlit/secrets.toml."""
@@ -22,6 +24,11 @@ def _consultar(sql: str, params: tuple | dict | None = None) -> pd.DataFrame:
     finally:
         conn.close()
 
+
+def _inteiros(df: pd.DataFrame, colunas: list[str]) -> pd.DataFrame:
+    """SUM/COUNT voltam como Decimal no MySQL; converte para int."""
+    df[colunas] = df[colunas].astype(int)
+    return df
 
 @st.cache_data
 def listar_paises() -> list[str]:
@@ -129,3 +136,89 @@ def num_medalhistas_n_esportes_pais() -> pd.DataFrame:
         """
     )
     return df
+@st.cache_data(ttl=3600)
+def listar_estacoes() -> list[str]:
+    df = _consultar(
+        "SELECT DISTINCT Jogos_estacao AS Estacao FROM Compete_em ORDER BY Estacao"
+    )
+    return df["Estacao"].dropna().tolist()
+
+
+@st.cache_data(ttl=3600)
+def atletas_por_estacao() -> pd.DataFrame:
+    df = _consultar(
+        """
+        SELECT
+            Atleta.Id                                       AS Id,
+            Atleta.nome                                     AS Nome,
+            Compete_em.Jogos_estacao                        AS Estacao,
+            COUNT(DISTINCT Compete_em.Jogos_ano)            AS Edicoes,
+            COALESCE(SUM(Compete_em.Medalha = 'Ouro'), 0)   AS Ouro,
+            COALESCE(SUM(Compete_em.Medalha = 'Prata'), 0)  AS Prata,
+            COALESCE(SUM(Compete_em.Medalha = 'Bronze'), 0) AS Bronze,
+            SUM(Compete_em.Medalha IS NOT NULL)             AS Total
+        FROM Atleta
+        JOIN Compete_em ON Compete_em.Atleta_id = Atleta.Id
+        GROUP BY Atleta.Id, Atleta.nome, Compete_em.Jogos_estacao
+        """
+    )
+    return _inteiros(df, CONTAGENS)
+
+
+@st.cache_data(ttl=600)
+def historico_atleta(atleta_id: int) -> pd.DataFrame:
+    return _consultar(
+        """
+        SELECT
+            Atleta.nome                AS Nome,
+            Compete_em.Jogos_ano       AS Ano,
+            Compete_em.Jogos_estacao   AS Estacao,
+            Compete_em.Idade           AS Idade,
+            Representa.Pais_Noc        AS Pais_Noc,
+            Prova.Modalidade           AS Modalidade,
+            Esporte.Nome               AS Esporte,
+            Compete_em.Medalha         AS Medalha
+        FROM Atleta
+        JOIN Compete_em ON Compete_em.Atleta_id = Atleta.Id
+        JOIN Representa ON Representa.Atleta_Id    = Compete_em.Atleta_Id
+                       AND Representa.Jogos_Ano     = Compete_em.Jogos_Ano
+                       AND Representa.Jogos_Estacao = Compete_em.Jogos_Estacao
+        JOIN Prova      ON Prova.Id         = Compete_em.Prova_Id
+                       AND Prova.Esporte_Id = Compete_em.Esporte_Id
+        JOIN Esporte    ON Esporte.Id = Compete_em.Esporte_Id
+        WHERE Atleta.Id = %(atleta_id)s
+        ORDER BY Ano
+        """,
+        {"atleta_id": atleta_id},
+    )
+
+
+@st.cache_data(ttl=600)
+def estatisticas_idade_por_esporte(estacoes: tuple[str, ...] = ()) -> pd.DataFrame:
+    sql = """
+        SELECT e.Nome AS Esporte, c.Idade AS Idade
+        FROM Esporte e
+        JOIN Compete_em c ON c.Esporte_Id = e.Id
+        WHERE c.Idade IS NOT NULL
+    """
+    params = {f"e{i}": est for i, est in enumerate(estacoes)}
+    if params:
+        marcadores = ", ".join(f"%({nome})s" for nome in params)
+        sql += f" AND c.Jogos_estacao IN ({marcadores})"
+
+    df = _consultar(sql, params or None)
+    df["Idade"] = df["Idade"].astype(float)
+
+    idade = df.groupby("Esporte")["Idade"]
+    resumo = pd.DataFrame(
+        {
+            "Minima": idade.min(),
+            "Q1": idade.quantile(0.25),
+            "Mediana": idade.median(),
+            "Q3": idade.quantile(0.75),
+            "Maxima": idade.max(),
+            "Media": idade.mean(),
+            "Participacoes": idade.count(),
+        }
+    ).round(1)
+    return resumo.reset_index().sort_values("Mediana", ascending=False, ignore_index=True)
