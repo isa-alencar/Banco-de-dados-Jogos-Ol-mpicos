@@ -1,20 +1,3 @@
--- ============================================================================
--- Tabela de apoio: continente de cada NOC (usada só pela página Países)
--- Rode DEPOIS da carga principal, com o usuário do app:
---   mysql --default-character-set=utf8mb4 -u olimpiadas -p Olimpiadas < continentes.sql
--- Atenção: o TratamentoDados.sql faz DROP DATABASE; se for rodado de novo,
--- este script também precisa ser rodado de novo.
---
--- Critério: os 5 continentes dos anéis olímpicos, seguindo as associações
--- continentais dos comitês (Turquia, Israel, Chipre, Armênia, Azerbaijão,
--- Geórgia e Rússia ficam em Europa; Cazaquistão em Ásia). América inclui
--- América do Norte, Central, Caribe e do Sul. NOCs que não são país
--- (equipe de refugiados, atletas individuais, desconhecido) ficam como
--- 'Sem classificação'. Para mudar a classificação, edite a linha do NOC.
--- SGP (Singapura) não existe no noc_regions.csv; entra em Pais como
--- 'país desconhecido' e é classificado aqui como Ásia.
--- ============================================================================
-
 USE Olimpiadas;
 
 DROP TABLE IF EXISTS Continente;
@@ -273,7 +256,7 @@ INSERT INTO Continente (Noc, Nome) VALUES
     ('ROT', 'Sem classificação'),
     ('UNK', 'Sem classificação');
 
--- Conferência: NOCs de Pais sem continente (o esperado é nenhuma linha)
+-- Conferência: NOCs de Pais sem continente
 SELECT p.Noc, p.Regiao
 FROM Pais p
 LEFT JOIN Continente c ON c.Noc = p.Noc
