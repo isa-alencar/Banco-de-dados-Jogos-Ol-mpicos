@@ -61,16 +61,6 @@ Cada integrante usa o **seu** usuário e a **sua** senha do MySQL local.
 
 > **Nunca façam commit do `secrets.toml`.** Ele está no `.gitignore`. Se a senha for enviada ao GitHub por engano, apagar o arquivo depois não basta: é preciso trocar a senha.
 
-### 5. Rodar a aplicação
-
-Sempre a partir da **raiz do projeto**:
-
-```bash
-streamlit run app.py
-```
-
-O app abre no navegador (normalmente em `http://localhost:8501`).
-
 ### 5. Criar a tabela de continentes (página Países)
 
 A página **Países** usa uma tabela de apoio com o continente de cada NOC, que não existe no dataset original. Com o banco `Olimpiadas` já carregado, rode **uma vez**, a partir da raiz do projeto:
@@ -80,6 +70,16 @@ mysql --default-character-set=utf8mb4 -u SEU_USUARIO -p Olimpiadas -e "source sq
 ```
 
 Se não aparecer nenhuma linha no final, todos os NOCs ficaram com continente. Se o script de carga (`TratamentoDados.sql`) for executado de novo, ele apaga o banco e este passo precisa ser repetido. Sem a tabela a aplicação não quebra: a página mostra um aviso e só o gráfico por continente fica de fora.
+
+### 6. Rodar a aplicação
+
+Sempre a partir da **raiz do projeto**:
+
+```bash
+streamlit run app.py
+```
+
+O app abre no navegador (normalmente em `http://localhost:8501`).
 
 ## Estrutura do projeto
 
