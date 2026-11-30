@@ -71,6 +71,16 @@ streamlit run app.py
 
 O app abre no navegador (normalmente em `http://localhost:8501`).
 
+### 5. Criar a tabela de continentes (página Países)
+
+A página **Países** usa uma tabela de apoio com o continente de cada NOC, que não existe no dataset original. Com o banco `Olimpiadas` já carregado, rode **uma vez**, a partir da raiz do projeto:
+
+```bash
+mysql --default-character-set=utf8mb4 -u SEU_USUARIO -p Olimpiadas -e "source sql/continentes.sql"
+```
+
+Se não aparecer nenhuma linha no final, todos os NOCs ficaram com continente. Se o script de carga (`TratamentoDados.sql`) for executado de novo, ele apaga o banco e este passo precisa ser repetido. Sem a tabela a aplicação não quebra: a página mostra um aviso e só o gráfico por continente fica de fora.
+
 ## Estrutura do projeto
 
 ```
@@ -83,11 +93,13 @@ projeto_olimpiadas/
 ├── .streamlit/
 │   ├── secrets.toml          # Credenciais reais (NÃO vai para o GitHub)
 │   └── secrets.toml.example  # Modelo com valores fictícios (vai)
-└── pages/
-    ├── 1_Edicoes.py          # Edições dos Jogos
-    ├── 2_Paises.py           # Países
-    ├── 3_Esportes.py         # Esportes
-    └── 4_Atletas.py          # Atletas
+├── pages/
+│   ├── 1_Edicoes.py          # Edições dos Jogos
+│   ├── 2_Paises.py           # Países
+│   ├── 3_Esportes.py         # Esportes
+│   └── 4_Atletas.py          # Atletas
+└── sql/
+    └── continentes.sql       # Tabela de apoio: continente de cada NOC (página Países)
 ```
 
 ### Como as partes funcionam
@@ -131,6 +143,8 @@ Fluxo: página → função em `db.py` → conexão MySQL → resultado em DataF
 | Resultados estranhos em medalhas | banco carregado com o script antigo: recarreguem com a versão atual |
 | Página não aparece no menu | pasta não se chama `pages` ou não está ao lado do `app.py` |
 | Erro em função de janela | MySQL anterior à versão 8.0 |
+| Aviso "Tabela de continentes não encontrada" na página Países | falta rodar o passo 5 (`sql/continentes.sql`) |
+| `Table 'Olimpiadas.Continente' doesn't exist` | mesma causa |
 
 ## Documentação útil
 
