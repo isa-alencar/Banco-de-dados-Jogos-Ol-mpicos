@@ -18,9 +18,9 @@ def _consultar(sql: str, params: tuple | dict | None = None) -> pd.DataFrame:
     """Executa um SELECT e devolve um Dataframe"""
     conn = get_connection()
     try:
-        cursor = conn.cursor(dictionary=True)
+        cursor = conn.cursor()
         cursor.execute(sql, params)
-        return pd.DataFrame(cursor.fetchall())
+        return pd.DataFrame(cursor.fetchall(),columns = cursor.column_names)
     finally:
         conn.close()
 
@@ -41,11 +41,11 @@ def idade_por_esporte() -> pd.DataFrame:
     df = _consultar(
         """
         SELECT
-            e.Nome                 AS esporte,
-            MIN(c.Idade)           AS idade_minima,
-            ROUND(AVG(c.Idade), 1) AS idade_media,
-            MAX(c.Idade)           AS idade_maxima,
-            COUNT(*)               AS participacoes_com_idade
+            e.Nome                 AS Esporte,
+            MIN(c.Idade)           AS Idade_minima,
+            ROUND(AVG(c.Idade), 1) AS Idade_media,
+            MAX(c.Idade)           AS Idade_maxima,
+            COUNT(*)               AS Participacoes_com_idade
         FROM Esporte e
         JOIN Compete_em c ON c.Esporte_Id = e.Id
         WHERE c.Idade IS NOT NULL
@@ -54,7 +54,7 @@ def idade_por_esporte() -> pd.DataFrame:
         """
     )
     # AVG/ROUND retornam Decimal no MySQL; converte para float para gráficos e formatação
-    df["idade_media"] = df["idade_media"].astype(float)
+    df["Idade_media"] = df["Idade_media"].astype(float)
     return df
 
 
