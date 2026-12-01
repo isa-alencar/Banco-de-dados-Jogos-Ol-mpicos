@@ -222,3 +222,65 @@ def estatisticas_idade_por_esporte(estacoes: tuple[str, ...] = ()) -> pd.DataFra
         }
     ).round(1)
     return resumo.reset_index().sort_values("Mediana", ascending=False, ignore_index=True)
+@st.cache_data(ttl=600)
+def media_participantes_estacao() -> pd.DataFrame:
+    df = _consultar(
+        """
+        select distinct
+            r.Jogos_Estacao,
+            avg(count(distinct r.Atleta_Id)) over (partition by r.Jogos_Estacao) as media_estacao
+        from Representa r
+        group by r.Jogos_Ano, r.Jogos_Estacao; 
+        """        
+    )
+    return df
+
+@st.cache_data(ttl=600)
+def edicoes_com_mais_participantes() -> pd.DataFrame:
+    df = _consultar(
+        """
+        select 
+            Jogos_Ano,
+            Jogos_Estacao,
+            qtd_atletas
+        from
+            (select 
+                r.Jogos_Ano,
+                r.Jogos_Estacao,
+                count(distinct r.Atleta_Id) as qtd_atletas,
+                avg(count(distinct r.Atleta_Id)) over (partition by r.Jogos_Estacao) as media_estacao
+            from Representa r
+            group by r.Jogos_Ano, r.Jogos_Estacao 
+        ) as sub
+        where qtd_atletas > media_estacao
+        order by Jogos_Ano desc;
+        """
+    )
+    return df
+
+@st.cache_data(ttl=600)
+def sexo_por_edição() -> pd.DataFrame:
+    df = _consultar(
+        """
+        select j.Ano, j.Estacao, a.Sexo, count(DISTINCT a.Id) as Total_Atletas 
+        from (
+            Jogos j JOIN Compete_em c ON j.Ano = c.Jogos_Ano AND j.Estacao = c.Jogos_Estacao 
+            JOIN Atleta a ON c.Atleta_Id = a.Id 
+            ) 
+        group by j.Ano, j.Estacao, a.Sexo 
+        order by j.Ano asc;
+        """        
+    )
+    return df
+
+@st.cache_data(ttl=600)
+def cidades_sede() -> pd.DataFrame:
+    df = _consultar(
+        """
+        select Cidade.nome,Sedia.jogos_ano,Sedia.jogos_estacao
+        from Cidade
+        left join Sedia on Cidade.id = Sedia.Cidade_id
+        order by Sedia.jogos_ano,Sedia.Jogos_Estacao;
+        """        
+    )
+    return df
