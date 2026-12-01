@@ -1,0 +1,224 @@
+import mysql.connector
+import pandas as pd
+import streamlit as st
+
+CONTAGENS = ["Edicoes", "Ouro", "Prata", "Bronze", "Total"]
+
+
+def get_connection():
+    """Abre e retorna uma conexão MySQL usando .streamlit/secrets.toml."""
+    cfg = st.secrets["mysql"]
+    return mysql.connector.connect(
+        user=cfg["user"],
+        password=cfg["password"],
+        database=cfg["database"],
+    )
+
+def _consultar(sql: str, params: tuple | dict | None = None) -> pd.DataFrame:
+    """Executa um SELECT e devolve um Dataframe"""
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(sql, params)
+        return pd.DataFrame(cursor.fetchall(),columns = cursor.column_names)
+    finally:
+        conn.close()
+
+
+def _inteiros(df: pd.DataFrame, colunas: list[str]) -> pd.DataFrame:
+    """SUM/COUNT voltam como Decimal no MySQL; converte para int."""
+    df[colunas] = df[colunas].astype(int)
+    return df
+
+@st.cache_data
+def listar_paises() -> list[str]:
+    """Lista de opções para seletor (sem parâmetros -> cacheada)."""
+    df = _consultar("SELECT DISTINCT Regiao FROM Pais")
+    return df["Regiao"].dropna().tolist()
+
+@st.cache_data(ttl=600)
+def idade_por_esporte() -> pd.DataFrame:
+    df = _consultar(
+        """
+        SELECT
+            e.Nome                 AS Esporte,
+            MIN(c.Idade)           AS Idade_minima,
+            ROUND(AVG(c.Idade), 1) AS Idade_media,
+            MAX(c.Idade)           AS Idade_maxima,
+            COUNT(*)               AS Participacoes_com_idade
+        FROM Esporte e
+        JOIN Compete_em c ON c.Esporte_Id = e.Id
+        WHERE c.Idade IS NOT NULL
+        GROUP BY e.Id, e.Nome
+        ORDER BY idade_media DESC
+        """
+    )
+    # AVG/ROUND retornam Decimal no MySQL; converte para float para gráficos e formatação
+    df["Idade_media"] = df["Idade_media"].astype(float)
+    return df
+
+
+@st.cache_data(ttl=600)
+def atletas_rep_n_paises() -> pd.DataFrame:
+    df = _consultar(
+        """
+        SELECT a.Id, a.Nome,
+        COUNT(DISTINCT r.Pais_Noc) AS Qtd_Paises,
+        GROUP_CONCAT(DISTINCT r.Pais_Noc ORDER BY r.Jogos_Ano SEPARATOR ', ') AS Noc_Paises,
+        GROUP_CONCAT(DISTINCT Pais.Regiao ORDER BY Pais.Regiao SEPARATOR ', ') AS Paises
+        FROM Atleta a JOIN Representa r ON a.Id = r.Atleta_Id
+        JOIN Pais ON Pais_Noc = Pais.Noc
+        GROUP BY a.Id, a.Nome
+        HAVING COUNT(DISTINCT r.Pais_Noc) > 1
+        ORDER BY Qtd_Paises DESC, a.Nome ASC;
+        """
+    )
+    return df
+
+
+@st.cache_data()
+def medalhista_n_esportes() -> pd.DataFrame:
+    df = _consultar(
+        """
+        SELECT
+            Atleta.Id,
+            Atleta.Nome,
+            COUNT(DISTINCT Esporte_Id) AS Qtd_esportes,
+            GROUP_CONCAT(DISTINCT Esporte.Nome ORDER BY Esporte.Nome SEPARATOR ', ') AS Esportes,
+            GROUP_CONCAT(DISTINCT Pais_Noc ORDER BY Pais_Noc SEPARATOR ', ') AS NOC_paises,
+            GROUP_CONCAT(DISTINCT Pais.Regiao ORDER BY Pais.Regiao SEPARATOR ', ') AS Nome_paises
+
+        FROM Atleta
+        JOIN Compete_em ON Atleta_Id = Id
+        JOIN Esporte ON Esporte.Id = Esporte_Id
+        JOIN Representa ON Representa.Atleta_Id     = Compete_em.Atleta_Id
+                       AND Representa.Jogos_Ano     = Compete_em.Jogos_Ano
+                       AND Representa.Jogos_Estacao = Compete_em.Jogos_Estacao
+        JOIN Pais ON Pais_Noc = Pais.Noc
+        WHERE Medalha IN ('Ouro', 'Prata', 'Bronze')
+          AND Atleta.Id IN (
+                SELECT Atleta_Id
+                FROM Compete_em
+                WHERE Medalha IN ('Ouro', 'Prata', 'Bronze')
+                GROUP BY Atleta_Id
+                HAVING COUNT(DISTINCT Esporte_Id) > 1
+          )
+        GROUP BY Atleta.Id, Atleta.Nome
+        ORDER BY Qtd_esportes DESC, Atleta.Nome;
+        """
+    )
+    return df
+
+@st.cache_data()
+def num_medalhistas_n_esportes_pais() -> pd.DataFrame:
+    df = _consultar(
+        """
+        SELECT
+            DISTINCT Pais.Regiao AS Nome_paises,
+            COUNT(DISTINCT Atleta.Id) AS Qtd_atletas
+
+        FROM Atleta
+        JOIN Compete_em ON Atleta_Id = Id
+        JOIN Representa ON Representa.Atleta_Id     = Compete_em.Atleta_Id
+                       AND Representa.Jogos_Ano     = Compete_em.Jogos_Ano
+                       AND Representa.Jogos_Estacao = Compete_em.Jogos_Estacao
+        JOIN Pais ON Pais_Noc = Pais.Noc
+        WHERE Medalha IN ('Ouro', 'Prata', 'Bronze')
+          AND Atleta.Id IN (
+                SELECT Atleta_Id
+                FROM Compete_em
+                WHERE Medalha IN ('Ouro', 'Prata', 'Bronze')
+                GROUP BY Atleta_Id
+                HAVING COUNT(DISTINCT Esporte_Id) > 1
+          )
+        GROUP BY Pais.Regiao
+        ORDER BY Qtd_atletas DESC, Nome_paises ASC;
+        """
+    )
+    return df
+@st.cache_data(ttl=3600)
+def listar_estacoes() -> list[str]:
+    df = _consultar(
+        "SELECT DISTINCT Jogos_estacao AS Estacao FROM Compete_em ORDER BY Estacao"
+    )
+    return df["Estacao"].dropna().tolist()
+
+
+@st.cache_data(ttl=3600)
+def atletas_por_estacao() -> pd.DataFrame:
+    df = _consultar(
+        """
+        SELECT
+            Atleta.Id                                       AS Id,
+            Atleta.nome                                     AS Nome,
+            Compete_em.Jogos_estacao                        AS Estacao,
+            COUNT(DISTINCT Compete_em.Jogos_ano)            AS Edicoes,
+            COALESCE(SUM(Compete_em.Medalha = 'Ouro'), 0)   AS Ouro,
+            COALESCE(SUM(Compete_em.Medalha = 'Prata'), 0)  AS Prata,
+            COALESCE(SUM(Compete_em.Medalha = 'Bronze'), 0) AS Bronze,
+            SUM(Compete_em.Medalha IS NOT NULL)             AS Total
+        FROM Atleta
+        JOIN Compete_em ON Compete_em.Atleta_id = Atleta.Id
+        GROUP BY Atleta.Id, Atleta.nome, Compete_em.Jogos_estacao
+        """
+    )
+    return _inteiros(df, CONTAGENS)
+
+
+@st.cache_data(ttl=600)
+def historico_atleta(atleta_id: int) -> pd.DataFrame:
+    return _consultar(
+        """
+        SELECT
+            Atleta.nome                AS Nome,
+            Compete_em.Jogos_ano       AS Ano,
+            Compete_em.Jogos_estacao   AS Estacao,
+            Compete_em.Idade           AS Idade,
+            Representa.Pais_Noc        AS Pais_Noc,
+            Prova.Modalidade           AS Modalidade,
+            Esporte.Nome               AS Esporte,
+            Compete_em.Medalha         AS Medalha
+        FROM Atleta
+        JOIN Compete_em ON Compete_em.Atleta_id = Atleta.Id
+        JOIN Representa ON Representa.Atleta_Id    = Compete_em.Atleta_Id
+                       AND Representa.Jogos_Ano     = Compete_em.Jogos_Ano
+                       AND Representa.Jogos_Estacao = Compete_em.Jogos_Estacao
+        JOIN Prova      ON Prova.Id         = Compete_em.Prova_Id
+                       AND Prova.Esporte_Id = Compete_em.Esporte_Id
+        JOIN Esporte    ON Esporte.Id = Compete_em.Esporte_Id
+        WHERE Atleta.Id = %(atleta_id)s
+        ORDER BY Ano
+        """,
+        {"atleta_id": atleta_id},
+    )
+
+
+@st.cache_data(ttl=600)
+def estatisticas_idade_por_esporte(estacoes: tuple[str, ...] = ()) -> pd.DataFrame:
+    sql = """
+        SELECT e.Nome AS Esporte, c.Idade AS Idade
+        FROM Esporte e
+        JOIN Compete_em c ON c.Esporte_Id = e.Id
+        WHERE c.Idade IS NOT NULL
+    """
+    params = {f"e{i}": est for i, est in enumerate(estacoes)}
+    if params:
+        marcadores = ", ".join(f"%({nome})s" for nome in params)
+        sql += f" AND c.Jogos_estacao IN ({marcadores})"
+
+    df = _consultar(sql, params or None)
+    df["Idade"] = df["Idade"].astype(float)
+
+    idade = df.groupby("Esporte")["Idade"]
+    resumo = pd.DataFrame(
+        {
+            "Minima": idade.min(),
+            "Q1": idade.quantile(0.25),
+            "Mediana": idade.median(),
+            "Q3": idade.quantile(0.75),
+            "Maxima": idade.max(),
+            "Media": idade.mean(),
+            "Participacoes": idade.count(),
+        }
+    ).round(1)
+    return resumo.reset_index().sort_values("Mediana", ascending=False, ignore_index=True)
