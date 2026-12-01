@@ -83,3 +83,27 @@ def barras_medalhas(medalhas):
         )
         .properties(height=alt.Step(28))
     )
+
+
+
+def linha_tempo(dados, coluna, titulo):
+    # uma linha por estação; edições sem participação ficam com 0
+    dados = dados.assign(Estacao=dados["Estacao"].map(nome_estacao))
+    return alt.Chart(dados).mark_line(point=True).encode(
+        x=alt.X("Ano:Q", title=None, axis=alt.Axis(format="d")),
+        y=alt.Y(f"{coluna}:Q", title=titulo, axis=alt.Axis(tickMinStep=1, format="d")),
+        color=alt.Color("Estacao:N", title="Estação"),
+        tooltip=["Ano", "Estacao", coluna]).properties(height=350)
+
+
+def barras_tipo_medalha(dados):
+    # uma linha por edição, com as colunas Ouro, Prata e Bronze
+    dados = dados.sort_values(["Ano", "Estacao"])
+    dados["Edicao"] = dados["Ano"].astype(str) + " " + dados["Estacao"].map(nome_estacao)
+    longo = dados.melt(id_vars="Edicao", value_vars=TIPOS_MEDALHA, var_name="Medalha", value_name="Quantidade")
+    longo["Ordem"] = longo["Medalha"].map(TIPOS_MEDALHA.index)
+    return alt.Chart(longo).mark_bar().encode(
+        x=alt.X("Edicao:N", sort=dados["Edicao"].tolist(), title=None),
+        y=alt.Y("Quantidade:Q", title="Medalhas", axis=alt.Axis(tickMinStep=1, format="d")),
+        color=alt.Color("Medalha:N", scale=alt.Scale(domain=TIPOS_MEDALHA, range=CORES_MEDALHA)),
+        order="Ordem:Q", tooltip=["Edicao", "Medalha", "Quantidade"]).properties(height=350)

@@ -353,3 +353,70 @@ def cidades_sede() -> pd.DataFrame:
         """
     )
     return df
+
+
+
+
+# Página Medalhas 
+# aba 1 - 1 Quadro de medalhas por país em 1 edição (tabela com seletor de ano e estação)
+@st.cache_data(ttl=3600)
+def quadro_medalhas_pais(ano: int, estacao: str) -> pd.DataFrame:
+    df = _consultar(
+        """SELECT p.Noc, p.Regiao AS Pais, 
+        SUM(CASE WHEN c.Medalha = 'Ouro' THEN 1 ELSE 0 END) AS Ouro, 
+        SUM(CASE WHEN c.Medalha = 'Prata' THEN 1 ELSE 0 END) AS Prata, 
+        SUM(CASE WHEN c.Medalha = 'Bronze' THEN 1 ELSE 0 END) AS Bronze, COUNT(c.Medalha) AS Total 
+        FROM (
+        SELECT DISTINCT r.Pais_Noc, c.Jogos_Ano, c.Jogos_Estacao, c.Esporte_Id, c.Prova_Id, c.Equipe, c.Medalha 
+            FROM (Compete_em c JOIN Representa r ON c.Atleta_Id = r.Atleta_Id
+        AND 
+        c.Jogos_Ano = r.Jogos_Ano 
+        AND c.Jogos_Estacao = r.Jogos_Estacao) 
+        WHERE (c.Medalha IS NOT NULL 
+        AND c.Jogos_Ano = %(ano)s 
+        AND c.Jogos_Estacao = %(estacao)s)
+        ) AS c JOIN Pais p ON c.Pais_Noc = p.Noc 
+        GROUP BY p.Noc 
+        ORDER BY Total DESC;""",{"ano": ano, "estacao": estacao},)
+    return _inteiros(df, ["Ouro","Prata","Bronze"])
+
+
+# aba 2 EC Medalhas de um país ao longo dos anos (gráfico de linha decrescente)
+@st.cache_data(ttl=3600)
+def listar_paises_noc() -> pd.DataFrame:
+    return _consultar("SELECT Noc, Regiao FROM Pais WHERE Regiao IS NOT NULL ORDER BY Regiao")
+
+@st.cache_data(ttl=3600)
+def linha_do_tempo_pais(noc: str) -> pd.DataFrame:
+    return _consultar(
+        """select 
+            j.Ano,
+            j.Estacao,
+            count(distinct c.Prova_id,c.Medalha) as qtd_medalhas,
+            count(distinct r.Atleta_Id ) as qtd_atletas
+        from Jogos j
+        left join Representa r on r.Jogos_Ano = j.Ano 
+            and r.Jogos_Estacao = j.Estacao
+            and r.Pais_Noc = %(noc)s
+        left join Compete_em c on c.Jogos_Ano = j.Ano 
+            and c.Jogos_Estacao = j.Estacao
+            and c.Atleta_id = r.Atleta_id 
+        group by j.Ano, j.Estacao
+        order by j.Ano, j.Estacao;""",{"noc": noc},)
+
+
+@st.cache_data(ttl=3600)
+def medalhas_pais_por_edicao(noc: str) -> pd.DataFrame:
+    return _consultar(
+        """select Representa.Pais_Noc as pais,Compete_em.Jogos_Ano as ano, Compete_em.Jogos_Estacao as estacao,
+            count(distinct case when Compete_em.Medalha='Ouro' then Compete_em.Prova_Id end) as ouro, 
+            count(distinct case when Compete_em.Medalha='Prata' then Compete_em.Prova_Id end) as prata, 
+            count(distinct case when Compete_em.Medalha='Bronze' then Compete_em.Prova_Id end) as Bronze, 
+            count(distinct Compete_em.Prova_Id, Compete_em.Medalha) as Total
+        from Compete_em
+        join Representa on Compete_em.Jogos_ano = Representa.Jogos_Ano and 
+            Compete_em.Jogos_Estacao = Representa.Jogos_Estacao and 
+            Compete_em.Atleta_Id = Representa.Atleta_Id 
+        where Pais_Noc = %(noc)s and Compete_em.Medalha is not null
+        GROUP BY pais, ano, estacao
+        order by ano, estacao;""",{"noc": noc},)
