@@ -59,7 +59,7 @@ with tab2:
                 y= alt.datum(media_estacao)
             )
             st.altair_chart(barras + linha)
-            
+
     except Exception as e:
         st.error(f"Erro ao executar edicoes_com_mais_participantes(): {e}")
 

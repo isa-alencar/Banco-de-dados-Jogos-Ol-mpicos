@@ -1,5 +1,5 @@
 import streamlit as st
-from db import listar_paises,medalhista_n_esportes, atletas_rep_n_paises, idade_por_esporte, num_medalhistas_n_esportes_pais, atletas_por_estacao,estatisticas_idade_por_esporte, historico_atleta, listar_estacoes
+from db import listar_paises, medalhista_n_esportes, atletas_rep_n_paises, idade_por_esporte, num_medalhistas_n_esportes_pais, atletas_por_estacao,estatisticas_idade_por_esporte, historico_atleta, listar_estacoes
 from graficos import barras_medalhas, boxplot_idade, dispersao, nome_estacao
 
 st.set_page_config(page_title = "Atletas", layout = "wide")
@@ -104,7 +104,7 @@ def _painel_atleta(base, atleta_id: int):
     st.markdown("**Histórico completo**")
     st.dataframe(hist, width="stretch", hide_index=True)
 
-    
+
 # ---------- Abas ----------
 def render_idade():
     estacoes = _filtro_estacao("filtro_estacao_idade")
@@ -163,7 +163,7 @@ def render_idade_por_esporte():
     df = idade_por_esporte()
     if df.empty:
         st.info("Nenhum dado encontrado.")
-        return 
+        return
     st.dataframe(df, width="stretch", hide_index=True)
     st.bar_chart(df.set_index("esporte")["idade_minima"])
 
@@ -192,21 +192,21 @@ def render_medalhista_n_esportes():
         placeholder="Selecionar país para compararação",
         key="paises_medalhistas",
         )
-    
+
     df = medalhista_n_esportes()
     df_bar = num_medalhistas_n_esportes_pais()
 
     if paises:
         def tem_pais(texto):
             return any(p.strip() in paises for p in str(texto).split(","))
-        
+
         df = df[df["Nome_paises"].fillna("").apply(tem_pais)]
         df_bar = df_bar[df_bar["Nome_paises"].isin(paises)]
 
         if df.empty:
             st.info("Nenhum dado encontrado.")
             return
-        
+
         st.dataframe(df, width="stretch", column_order=("Nome", "Qtd_esportes", "Esportes", "Nome_paises"), hide_index=True)
         st.subheader("Relação do total de atletas medalhistas em diferentes esportes por país")
         st.bar_chart(df_bar.set_index("Nome_paises")["Qtd_atletas"])

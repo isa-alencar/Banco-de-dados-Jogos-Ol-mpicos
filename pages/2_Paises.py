@@ -5,13 +5,13 @@ import streamlit as st
 import db
 
 st.set_page_config(page_title="Países", page_icon="🌍", layout="wide")
-st.title("🌍 Países")
+st.title("Países")
 st.caption("Desempenho histórico das nações nos Jogos Olímpicos (1896–2016).")
 
 SEM_REGIAO = "Sem região cadastrada"
 aba_rank, aba_sem = st.tabs(["🏅 Ranking de medalhas", "🚫 Países sem medalha"])
 
-# ------------------------------------------------------------------ Ranking
+# ---------- Aba Ranking ----------
 with aba_rank:
     st.subheader("Ranking histórico de medalhas por país")
 
@@ -50,7 +50,7 @@ with aba_rank:
         "(ex.: Alemanha, Rússia) aparecem somados."
     )
 
-# --------------------------------------------------------------- Sem medalha
+# ---------- Aba Países sem medalhas ----------
 with aba_sem:
     st.subheader("Países que participaram, mas nunca ganharam medalha")
 
