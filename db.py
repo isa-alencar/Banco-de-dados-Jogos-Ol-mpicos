@@ -118,7 +118,7 @@ def idade_por_esporte() -> pd.DataFrame:
         JOIN Compete_em c ON c.Esporte_Id = e.Id
         WHERE c.Idade IS NOT NULL
         GROUP BY e.Id, e.Nome
-        ORDER BY idade_media DESC
+        ORDER BY Idade_media DESC
         """
     )
     # AVG/ROUND retornam Decimal no MySQL; converte para float para gráficos e formatação

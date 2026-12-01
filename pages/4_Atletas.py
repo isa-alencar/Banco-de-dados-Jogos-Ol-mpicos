@@ -165,7 +165,7 @@ def render_idade_por_esporte():
         st.info("Nenhum dado encontrado.")
         return
     st.dataframe(df, width="stretch", hide_index=True)
-    st.bar_chart(df.set_index("esporte")["idade_minima"])
+    st.bar_chart(df.set_index("Esporte")["Idade_minima"])
 
 def render_atletas_rep_n_paises():
     st.subheader("Atletas representantes de diferentes países")
