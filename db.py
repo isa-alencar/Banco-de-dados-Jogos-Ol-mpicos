@@ -2,6 +2,8 @@ import mysql.connector
 import pandas as pd
 import streamlit as st
 
+CONTAGENS = ["Edicoes", "Ouro", "Prata", "Bronze", "Total"]
+
 
 def get_connection():
     """Abre e retorna uma conexão MySQL usando .streamlit/secrets.toml."""
@@ -12,14 +14,13 @@ def get_connection():
         database=cfg["database"],
     )
 
-
-@st.cache_data
-def listar_paises() -> list[str]:
-    """Lista de opções para seletor (sem parâmetros -> cacheada)."""
+def _consultar(sql: str, params: tuple | dict | None = None) -> pd.DataFrame:
+    """Executa um SELECT e devolve um Dataframe"""
     conn = get_connection()
     try:
-        df = pd.read_sql("SELECT DISTINCT Regiao from Pais", conn)
-        return df["Regiao"].dropna().tolist()
+        cursor = conn.cursor()
+        cursor.execute(sql, params)
+        return pd.DataFrame(cursor.fetchall(),columns = cursor.column_names)
     finally:
         conn.close()
         
